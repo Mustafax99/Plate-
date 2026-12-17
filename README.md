@@ -11,5 +11,5 @@ Describe a meal or snap a photo, and Google Gemini estimates calories and macros
 
 ## Notes
 - The key is stored only in your phone's browser storage and sent only to generativelanguage.googleapis.com.
-- Default model: `gemini-2.5-flash`. You can change it in Settings.
+- Uses the Gemini Interactions API. The model is chosen automatically (newest Flash-Lite/Flash your key can use, starting from `gemini-3.5-flash-lite`) and switches by itself if Google retires one. You can pin a model in Settings.
 - Photo calorie estimates are approximate.

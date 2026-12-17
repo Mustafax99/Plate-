@@ -128,6 +128,7 @@ en:{
   useGoal:"Use this goal",goalSet:function(n){return "Goal set to "+n+" kcal"},
   set_title:"Settings",set_sub:"Everything stays on this phone.",
   key:"Gemini API key",model:"Model",
+  modelHelp:"Leave this on “auto” and the app picks the newest Gemini Flash model your key can use. If Google retires a model, it switches by itself.",active:"Active model",refresh:"Check for newest model",refreshed:function(n){return "Newest model: "+n},
   keyHelp:"Get a free key at aistudio.google.com/apikey. It’s saved only in this browser and sent only to Google. Use a key made just for this app.",
   save:"Save settings",saved:"Saved",export:"Export data (JSON)",wipe:"Erase all data",
   wipeAsk:"Erase all meals, goals and your API key from this phone?",lang:"Language",
@@ -157,6 +158,7 @@ ar:{
   useGoal:"اعتمد هذا الهدف",goalSet:function(n){return "تم تحديد الهدف: "+n+" سعرة"},
   set_title:"الإعدادات",set_sub:"كل بياناتك تبقى على هذا الهاتف.",
   key:"مفتاح Gemini API",model:"النموذج",
+  modelHelp:"اترك الخيار على «auto» وسيختار التطبيق أحدث نموذج Gemini Flash يمكن لمفتاحك استخدامه. وإذا أوقفت Google نموذجًا ينتقل التطبيق تلقائيًا إلى غيره.",active:"النموذج الحالي",refresh:"البحث عن أحدث نموذج",refreshed:function(n){return "أحدث نموذج: "+n},
   keyHelp:"احصل على مفتاح مجاني من aistudio.google.com/apikey. يُحفظ في هذا المتصفح فقط ويُرسل إلى Google فقط. استخدم مفتاحًا مخصصًا لهذا التطبيق.",
   save:"حفظ الإعدادات",saved:"تم الحفظ",export:"تصدير البيانات (JSON)",wipe:"مسح كل البيانات",
   wipeAsk:"هل تريد مسح كل الوجبات والأهداف ومفتاح API من هذا الهاتف؟",lang:"اللغة",
@@ -165,7 +167,7 @@ ar:{
 }};
 
 var KEY="plate.v2";
-var S={settings:{key:"",model:"gemini-2.5-flash",lang:""},profile:{sex:"f",age:30,h:170,w:70,act:1.375,goal:"maintain"},goal:2000,days:{}};
+var S={settings:{key:"",model:"auto",lang:""},profile:{sex:"f",age:30,h:170,w:70,act:1.375,goal:"maintain"},goal:2000,days:{}};
 try{
   var raw=localStorage.getItem(KEY);
   var old=!raw&&localStorage.getItem("plate.v1"); /* carry over meals and goal from the first version */
@@ -173,6 +175,7 @@ try{
   S.profile=Object.assign(S.profile,saved.profile||{});
   S.goal=saved.goal||S.goal; S.days=saved.days||{};
   if(raw)S.settings=Object.assign(S.settings,saved.settings||{});
+  if(!S.settings.model||/^gemini-(1|2)/.test(S.settings.model))S.settings.model="auto"; /* retired models -> automatic */
 }catch(e){}
 function lang(){return S.settings.lang||((navigator.language||"").toLowerCase().indexOf("ar")===0?"ar":"en")}
 function t(k){var v=T[lang()][k];return v===undefined?T.en[k]:v}
@@ -243,24 +246,91 @@ function sysPrompt(){
   'Respond with ONLY valid JSON, no markdown, in this exact shape: {"items":[{"name":"string","portion":"string","calories":number,"protein_g":number,"carbs_g":number,"fat_g":number}],"notes":"short string"}';
 }
 
+/* ---------- Gemini Interactions API with automatic model selection ---------- */
+var API="https://generativelanguage.googleapis.com/v1beta";
+var REVISION="2026-05-20";
+var SCHEMA={type:"object",properties:{
+  items:{type:"array",items:{type:"object",properties:{name:{type:"string"},portion:{type:"string"},calories:{type:"number"},protein_g:{type:"number"},carbs_g:{type:"number"},fat_g:{type:"number"}},required:["name","calories","protein_g","carbs_g","fat_g"]}},
+  notes:{type:"string"}},required:["items"]};
+
+function modelInfo(n){
+  if(/image|tts|audio|live|embed|robot|computer|native|imagen|veo|lyria|aqa|learnlm|gemma|nano|banana|exp|custom|thinking/.test(n))return null;
+  var m=n.match(/^gemini-(\d+(?:\.\d+)?)-(flash-lite|flash)(-.*)?$/); if(!m)return null;
+  return {name:n,v:parseFloat(m[1]),lite:m[2]==="flash-lite"?1:0,stable:/preview/.test(m[3]||"")?0:1};
+}
+async function discover(){
+  var names=[],tok="";
+  for(var i=0;i<5;i++){
+    var r=await fetch(API+"/models?pageSize=200"+(tok?"&pageToken="+encodeURIComponent(tok):""),{headers:{"x-goog-api-key":S.settings.key}});
+    var j=await r.json().catch(function(){return {}});
+    if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+    (j.models||[]).forEach(function(m){names.push(String(m.name||"").replace(/^models\//,""))});
+    tok=j.nextPageToken; if(!tok)break;
+  }
+  var c=names.map(modelInfo).filter(Boolean);
+  c.sort(function(a,b){return b.v-a.v||b.stable-a.stable||b.lite-a.lite});
+  var seen={};return c.map(function(x){return x.name}).filter(function(n){return seen[n]?false:(seen[n]=1)});
+}
+async function candidates(force){
+  var s=S.settings, cache=s.auto||{}, list=[];
+  if(s.model&&s.model!=="auto")list.push(s.model);
+  if(force||!cache.list||!cache.at||Date.now()-cache.at>6048e5){ /* refresh the model list weekly */
+    try{var d=await discover();s.auto={list:d,at:Date.now(),ok:cache.ok||null};save();cache=s.auto}catch(e){if(force)throw e}
+  }
+  list=list.concat(cache.list||[],["gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-flash-latest"]);
+  var seen={};return list.filter(function(n){return seen[n]?false:(seen[n]=1)});
+}
+function aiBody(m,text,img,withSchema){
+  var input=[{type:"text",text:sysPrompt()+"\n\nMeal: "+(text||"(see the photo)")}];
+  if(img)input.push({type:"image",data:img,mime_type:"image/jpeg"});
+  var b={model:m,store:false,input:input};
+  if(withSchema)b.response_format={type:"text",mime_type:"application/json",schema:SCHEMA};
+  return b;
+}
+function post(body,withRev){
+  var h={"content-type":"application/json","x-goog-api-key":S.settings.key};
+  if(withRev)h["Api-Revision"]=REVISION;
+  return fetch(API+"/interactions",{method:"POST",headers:h,body:JSON.stringify(body)});
+}
+async function generate(text,img){
+  var tried={}, lastErr=new Error(t("fail"));
+  for(var pass=0;pass<2;pass++){
+    var list=await candidates(pass===1), ok=S.settings.auto&&S.settings.auto.ok;
+    if(pass===0&&S.settings.model==="auto"&&ok)list=[ok].concat(list);
+    var n=0;
+    for(var i=0;i<list.length&&n<6;i++){
+      var m=list[i]; if(tried[m])continue; tried[m]=1; n++;
+      var withSchema=true, withRev=true, attempt=0;
+      while(attempt++<4){
+        var r;
+        try{r=await post(aiBody(m,text,img,withSchema),withRev)}
+        catch(e){if(withRev){withRev=false;continue} throw new Error("Network error. Check your connection.")}
+        var j={}; try{j=await r.json()}catch(e){}
+        if(r.ok){S.settings.auto=Object.assign(S.settings.auto||{},{ok:m});save();return j}
+        var msg=(j.error&&j.error.message)||("HTTP "+r.status);
+        lastErr=new Error(msg);
+        if(/api[ _]?key/i.test(msg)||r.status===401||r.status===429||r.status>=500)throw lastErr;
+        if(withSchema&&/response_?format|schema/i.test(msg)){withSchema=false;continue}
+        if(r.status===403&&!/model|no longer|not found|deprecat/i.test(msg))throw lastErr;
+        break; /* model problem: try the next model */
+      }
+    }
+  }
+  throw lastErr;
+}
+function outText(j){
+  var s="";(j.steps||[]).forEach(function(st){if(st.type==="model_output")(st.content||[]).forEach(function(c){if(c.type==="text")s+=c.text||""})});
+  return s||j.output_text||"";
+}
+
 async function analyze(){
   if(!S.settings.key){toast(t("needKey"));go("settings");return}
   var text=$("#desc").value.trim();
   if(!text&&!imgData){errMsg=t("errEmpty");render();return}
   var btn=$("#go");btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+t("estimating");errMsg="";
-  var parts=[];
-  if(imgData)parts.push({inline_data:{mime_type:"image/jpeg",data:imgData}});
-  parts.push({text:text||"Estimate the calories and macros of the meal in this photo."});
   try{
-    var url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(S.settings.model)+":generateContent";
-    var r=await fetch(url,{method:"POST",
-      headers:{"content-type":"application/json","x-goog-api-key":S.settings.key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:sysPrompt()}]},contents:[{role:"user",parts:parts}],
-        generationConfig:{responseMimeType:"application/json",temperature:0.2}})});
-    var j=await r.json();
-    if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
-    var cand=j.candidates&&j.candidates[0];
-    var out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(function(p){return p.text||""}).join(""):"";
+    var j=await generate(text,imgData);
+    var out=outText(j);
     if(!out)throw new Error(t("blocked"));
     var data=JSON.parse(out.slice(out.indexOf("{"),out.lastIndexOf("}")+1));
     if(!data.items||!data.items.length)throw new Error(t("noFood"));
@@ -303,9 +373,11 @@ function viewSettings(){
   return '<h1>'+t("set_title")+'</h1><p class="sub">'+t("set_sub")+'</p>'+
   '<div class="card"><label for="langsel">'+t("lang")+'</label><select id="langsel"><option value="en"'+(L==="en"?" selected":"")+'>English</option><option value="ar"'+(L==="ar"?" selected":"")+'>العربية</option></select>'+
   '<label for="key">'+t("key")+'</label><input class="ltr" id="key" type="password" autocomplete="off" autocapitalize="off" placeholder="AIza…" value="'+esc(S.settings.key)+'">'+
-  '<label for="model">'+t("model")+'</label><input class="ltr" id="model" value="'+esc(S.settings.model)+'" autocapitalize="off">'+
+  '<label for="model">'+t("model")+'</label><input class="ltr" id="model" value="'+esc(S.settings.model)+'" placeholder="auto" autocapitalize="off">'+
+  (S.settings.auto&&S.settings.auto.ok?'<p class="sub ltr" style="margin:6px 0 0">'+t("active")+': '+esc(S.settings.auto.ok)+'</p>':"")+
+  '<p class="sub" style="margin-top:10px">'+t("modelHelp")+'</p>'+
   '<p class="sub" style="margin-top:10px">'+t("keyHelp")+'</p>'+
-  '<button class="btn" id="savekey">'+t("save")+'</button></div>'+
+  '<button class="btn" id="savekey">'+t("save")+'</button><button class="btn alt" id="refresh">'+t("refresh")+'</button></div>'+
   '<div class="card"><button class="btn alt" id="export" style="margin-top:0">'+t("export")+'</button>'+
   '<button class="btn alt" id="wipe" style="color:var(--bad)">'+t("wipe")+'</button></div>';
 }
@@ -332,7 +404,14 @@ function bind(){
     el.onchange=el.oninput=function(){var p=S.profile;
       p.sex=$("#sex").value;p.age=+$("#age").value||0;p.h=+$("#h").value||0;p.w=+$("#w").value||0;p.act=+$("#act").value;p.goal=$("#goalt").value;
       save();var c=calcGoal(p);$("#tgt").textContent=c.target;$("#burn").textContent=t("burn")(round(c.bmr),round(c.tdee))}});
-  var sk=$("#savekey"); if(sk)sk.onclick=function(){S.settings.key=$("#key").value.trim();S.settings.model=$("#model").value.trim()||"gemini-2.5-flash";save();toast(t("saved"))};
+  var sk=$("#savekey"); if(sk)sk.onclick=function(){S.settings.key=$("#key").value.trim();S.settings.model=$("#model").value.trim()||"auto";save();toast(t("saved"))};
+  var rf=$("#refresh"); if(rf)rf.onclick=async function(){
+    S.settings.key=$("#key").value.trim(); save();
+    if(!S.settings.key){toast(t("needKey"));return}
+    rf.disabled=true;
+    try{await candidates(true);S.settings.auto.ok=null;save();var l=S.settings.auto.list||[];toast(t("refreshed")(l[0]||"gemini-3.5-flash-lite"))}
+    catch(e){toast(e.message||t("fail"))}
+    render();};
   var ex=$("#export"); if(ex)ex.onclick=function(){var a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([JSON.stringify({goal:S.goal,profile:S.profile,days:S.days},null,2)],{type:"application/json"}));a.download="plate-data.json";a.click()};
   var w=$("#wipe"); if(w)w.onclick=function(){if(confirm(t("wipeAsk"))){localStorage.removeItem(KEY);localStorage.removeItem("plate.v1");location.reload()}};
