@@ -1,1 +1,15 @@
-# Plate-
+# Plate – AI calorie tracker (English / العربية)
+
+Describe a meal or snap a photo, and Google Gemini estimates calories and macros. Includes a daily log, a calorie-goal calculator, full Arabic (right-to-left) support, and runs as an installable iPhone web app. Data stays on your device.
+
+## Put it on your iPhone
+1. Create a new **public** GitHub repo and upload all files in this folder to the root (replace the old ones if updating).
+2. Repo **Settings → Pages**: Source = *Deploy from a branch*, Branch = `main`, folder = `/ (root)`. Save.
+3. After a minute, open `https://YOUR-USERNAME.github.io/YOUR-REPO/` in **Safari** on your iPhone.
+4. Tap **Share → Add to Home Screen**.
+5. Open the app → **Settings**, paste your Gemini API key (free at https://aistudio.google.com/apikey), and save.
+
+## Notes
+- The key is stored only in your phone's browser storage and sent only to generativelanguage.googleapis.com.
+- Default model: `gemini-2.5-flash`. You can change it in Settings.
+- Photo calorie estimates are approximate.

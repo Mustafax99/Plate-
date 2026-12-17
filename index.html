@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plate – AI Calorie Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plate">
+<meta name="theme-color" content="#16241C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#EEF2EA; --card:#FFFFFF; --ink:#16241C; --mute:#6B7A70; --line:#DCE4D8;
+  --lime:#CDEB3B; --prot:#3B6EDB; --carb:#E3A21A; --fat:#8E5BD0; --bad:#C23B3B;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0F1712; --card:#18231C; --ink:#EAF1E6; --mute:#8FA096; --line:#263429; --lime:#CDEB3B; --bad:#FF7A7A}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Geeza Pro",sans-serif;
+  padding-top:env(safe-area-inset-top,0px)}
+#app{max-width:520px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+h1{font-size:28px;margin:8px 0 2px;letter-spacing:-.02em}
+html[dir=rtl] h1{letter-spacing:0}
+h2{font-size:18px;margin:22px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.langbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+.datebar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
+.datebar button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.datebar strong{font-size:17px}
+.ringwrap{display:flex;align-items:center;gap:18px}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+html[dir=rtl] .ring svg{transform:rotate(-90deg) scaleY(-1)}
+.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.mid b{font-size:30px;letter-spacing:-.03em;line-height:1}
+.mid span{font-size:12px;color:var(--mute)}
+.stats p{margin:0 0 6px;color:var(--mute);font-size:14px}
+.stats p b{color:var(--ink);font-size:18px}
+.macro{margin:12px 0 0}
+.macro .l{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:4px}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px}
+.meal{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.meal:first-child{border-top:0}
+.meal .n{flex:1;min-width:0}
+.meal .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meal .n small{color:var(--mute)}
+.meal .k{font-weight:700}
+.x{border:0;background:none;color:var(--mute);font-size:22px;width:36px;height:36px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+textarea{min-height:88px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--prot);outline-offset:1px}
+.ltr{direction:ltr;text-align:left}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;background:var(--ink);color:var(--lime);margin-top:14px}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.55}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.photo{position:relative;border:1.5px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mute);margin-top:10px}
+.photo img{max-width:100%;max-height:220px;border-radius:12px;display:block;margin:0 auto}
+.photo input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0}
+.item{padding:12px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.item small{color:var(--mute)}
+.item input{width:92px;padding:8px;text-align:end}
+.pill{display:inline-block;background:var(--lime);color:#16241C;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.empty{color:var(--mute);text-align:center;padding:20px 8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+nav .in{display:flex;gap:6px;width:100%;max-width:520px}
+nav button{flex:1;border:0;border-radius:14px;padding:12px 4px;font:inherit;font-size:14px;font-weight:600;background:transparent;color:var(--mute)}
+nav button.on{background:var(--ink);color:var(--lime)}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88%;text-align:center}
+#toast.show{opacity:1}
+.err{color:var(--bad);font-size:14px;margin-top:10px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .7s linear infinite;vertical-align:-2px;margin-inline-end:8px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:2s}#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<nav><div class="in">
+  <button data-t="today"></button>
+  <button data-t="add"></button>
+  <button data-t="goal"></button>
+  <button data-t="settings"></button>
+</div></nav>
+
+<script>
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+
+/* ---------- Translations ---------- */
+var T={
+en:{
+  nav_today:"Today",nav_add:"Add meal",nav_goal:"Goal",nav_settings:"Settings",
+  app:"Plate",today_sub:"Calories in, at a glance.",today:"Today",prev:"Previous day",next:"Next day",
+  eaten:"Eaten",goal:"Goal",kcal:"kcal",left:"kcal left",over:"kcal over",
+  protein:"Protein",carbs:"Carbs",fat:"Fat",g:"g",p1:"P",c1:"C",f1:"F",
+  meals:"Meals",empty:"Nothing logged yet.<br>Tap “Add meal” to snap or describe your food.",del:"Delete",
+  add_title:"Add meal",add_sub:"Describe it, snap it, or both. AI estimates the calories.",
+  what:"What did you eat?",ph:"e.g. 2 scrambled eggs, 1 slice of bread with butter, black coffee",
+  photo:"Tap to take or choose a photo",photoAlt:"Meal photo",rmPhoto:"Remove photo",
+  estimate:"Estimate calories",estimating:"Estimating…",manual:"Enter calories manually",
+  est:"Estimate",addToday:"Add to today",addDay:"Add to this day",added:"Added",
+  foodName:"Food name",calPrompt:"Calories (kcal)",
+  errEmpty:"Describe the meal or add a photo.",needKey:"Add your Gemini API key in Settings first.",
+  noFood:"No food found. Try a more specific description.",keyHint:" Check your API key in Settings.",
+  fail:"Something went wrong",blocked:"The AI couldn’t answer this one. Try rewording.",
+  goal_title:"Calorie goal",goal_sub:function(n){return "Mifflin-St Jeor estimate. Your current goal is "+n+" kcal."},
+  sex:"Sex",female:"Female",male:"Male",age:"Age",height:"Height (cm)",weight:"Weight (kg)",
+  activity:"Activity",a1:"Mostly sitting",a2:"Light (1–3 workouts/week)",a3:"Moderate (3–5 workouts/week)",a4:"Hard (6–7 workouts/week)",
+  goalSel:"Goal",lose:"Lose weight (−500/day)",maintain:"Maintain",gain:"Gain (+300/day)",
+  target:"Daily target",burn:function(b,t){return "Resting burn "+b+" kcal · total burn "+t+" kcal"},
+  useGoal:"Use this goal",goalSet:function(n){return "Goal set to "+n+" kcal"},
+  set_title:"Settings",set_sub:"Everything stays on this phone.",
+  key:"Gemini API key",model:"Model",
+  keyHelp:"Get a free key at aistudio.google.com/apikey. It’s saved only in this browser and sent only to Google. Use a key made just for this app.",
+  save:"Save settings",saved:"Saved",export:"Export data (JSON)",wipe:"Erase all data",
+  wipeAsk:"Erase all meals, goals and your API key from this phone?",lang:"Language",
+  storeErr:"Couldn’t save. Storage may be full or blocked.",
+  aiLang:"English"
+},
+ar:{
+  nav_today:"اليوم",nav_add:"إضافة وجبة",nav_goal:"الهدف",nav_settings:"الإعدادات",
+  app:"طبق",today_sub:"سعراتك الحرارية في لمحة.",today:"اليوم",prev:"اليوم السابق",next:"اليوم التالي",
+  eaten:"المتناول",goal:"الهدف",kcal:"سعرة",left:"سعرة متبقية",over:"سعرة زائدة",
+  protein:"البروتين",carbs:"الكربوهيدرات",fat:"الدهون",g:"غ",p1:"ب",c1:"ك",f1:"د",
+  meals:"الوجبات",empty:"لا توجد وجبات بعد.<br>اضغط «إضافة وجبة» لتصوّر طعامك أو تصفه.",del:"حذف",
+  add_title:"إضافة وجبة",add_sub:"صِف وجبتك أو صوّرها أو الاثنين معًا، وسيقدّر الذكاء الاصطناعي السعرات.",
+  what:"ماذا أكلت؟",ph:"مثال: بيضتان مقليتان، شريحة خبز بالزبدة، قهوة سوداء",
+  photo:"اضغط لالتقاط صورة أو اختيارها",photoAlt:"صورة الوجبة",rmPhoto:"إزالة الصورة",
+  estimate:"احسب السعرات",estimating:"جارٍ التقدير…",manual:"إدخال السعرات يدويًا",
+  est:"التقدير",addToday:"أضف إلى اليوم",addDay:"أضف إلى هذا اليوم",added:"تمت الإضافة",
+  foodName:"اسم الطعام",calPrompt:"السعرات الحرارية",
+  errEmpty:"صِف الوجبة أو أضف صورة.",needKey:"أضف مفتاح Gemini API في الإعدادات أولًا.",
+  noFood:"لم يتم العثور على طعام. جرّب وصفًا أدق.",keyHint:" تحقّق من مفتاح API في الإعدادات.",
+  fail:"حدث خطأ ما",blocked:"تعذّر على الذكاء الاصطناعي الإجابة. جرّب صياغة مختلفة.",
+  goal_title:"هدف السعرات",goal_sub:function(n){return "تقدير بمعادلة ميفلين سانت جيور. هدفك الحالي "+n+" سعرة."},
+  sex:"الجنس",female:"أنثى",male:"ذكر",age:"العمر",height:"الطول (سم)",weight:"الوزن (كغ)",
+  activity:"النشاط",a1:"جلوس في الغالب",a2:"خفيف (1–3 تمارين أسبوعيًا)",a3:"متوسط (3–5 تمارين أسبوعيًا)",a4:"مرتفع (6–7 تمارين أسبوعيًا)",
+  goalSel:"الهدف",lose:"خسارة الوزن (−500 يوميًا)",maintain:"الحفاظ على الوزن",gain:"زيادة الوزن (+300 يوميًا)",
+  target:"الهدف اليومي",burn:function(b,t){return "الحرق في الراحة "+b+" سعرة · إجمالي الحرق "+t+" سعرة"},
+  useGoal:"اعتمد هذا الهدف",goalSet:function(n){return "تم تحديد الهدف: "+n+" سعرة"},
+  set_title:"الإعدادات",set_sub:"كل بياناتك تبقى على هذا الهاتف.",
+  key:"مفتاح Gemini API",model:"النموذج",
+  keyHelp:"احصل على مفتاح مجاني من aistudio.google.com/apikey. يُحفظ في هذا المتصفح فقط ويُرسل إلى Google فقط. استخدم مفتاحًا مخصصًا لهذا التطبيق.",
+  save:"حفظ الإعدادات",saved:"تم الحفظ",export:"تصدير البيانات (JSON)",wipe:"مسح كل البيانات",
+  wipeAsk:"هل تريد مسح كل الوجبات والأهداف ومفتاح API من هذا الهاتف؟",lang:"اللغة",
+  storeErr:"تعذّر الحفظ. قد تكون مساحة التخزين ممتلئة أو محظورة.",
+  aiLang:"Arabic"
+}};
+
+var KEY="plate.v2";
+var S={settings:{key:"",model:"gemini-2.5-flash",lang:""},profile:{sex:"f",age:30,h:170,w:70,act:1.375,goal:"maintain"},goal:2000,days:{}};
+try{
+  var raw=localStorage.getItem(KEY);
+  var old=!raw&&localStorage.getItem("plate.v1"); /* carry over meals and goal from the first version */
+  var saved=JSON.parse(raw||old||"{}");
+  S.profile=Object.assign(S.profile,saved.profile||{});
+  S.goal=saved.goal||S.goal; S.days=saved.days||{};
+  if(raw)S.settings=Object.assign(S.settings,saved.settings||{});
+}catch(e){}
+function lang(){return S.settings.lang||((navigator.language||"").toLowerCase().indexOf("ar")===0?"ar":"en")}
+function t(k){var v=T[lang()][k];return v===undefined?T.en[k]:v}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(t("storeErr"))}}
+function dkey(d){var z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)}
+var cur=new Date(); var tab="today"; var draft=null; var imgData=null; var imgPreview=""; var errMsg="";
+function toast(m){var el=$("#toast");el.textContent=m;el.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove("show")},2600)}
+function go(x){tab=x;render()}
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
+
+function dayEntries(){return S.days[dkey(cur)]||[]}
+function totals(){var s={c:0,p:0,cb:0,f:0};dayEntries().forEach(function(e){s.c+=e.cal;s.p+=e.p||0;s.cb+=e.cb||0;s.f+=e.f||0});return s}
+function round(n){return Math.round(n)}
+function rtl(){return lang()==="ar"}
+
+function render(){
+  var L=lang();
+  document.documentElement.lang=L; document.documentElement.dir=rtl()?"rtl":"ltr";
+  document.title=t("app");
+  document.querySelectorAll("nav button").forEach(function(b){b.textContent=t("nav_"+b.dataset.t);b.classList.toggle("on",b.dataset.t===tab)});
+  $("#app").innerHTML=({today:viewToday,add:viewAdd,goal:viewGoal,settings:viewSettings}[tab])();
+  bind(); window.scrollTo(0,0);
+}
+
+/* ---------- Today ---------- */
+function viewToday(){
+  var tt=totals(), g=S.goal, left=g-tt.c, pct=Math.min(1,tt.c/g), C=2*Math.PI*54;
+  var isToday=dkey(cur)===dkey(new Date());
+  var label=isToday?t("today"):cur.toLocaleDateString(lang()==="ar"?"ar":undefined,{weekday:"short",month:"short",day:"numeric"});
+  var tg={p:g*0.25/4,cb:g*0.45/4,f:g*0.30/9};
+  function mac(n,val,target,col){var w=Math.min(100,val/target*100);
+    return '<div class="macro"><div class="l"><span>'+n+'</span><span>'+round(val)+' / '+round(target)+' '+t("g")+'</span></div><div class="bar"><i style="width:'+w+'%;background:'+col+'"></i></div></div>'}
+  var list=dayEntries().map(function(e){
+    return '<div class="meal"><div class="n"><b>'+esc(e.name)+'</b><small>'+t("p1")+' '+round(e.p||0)+' · '+t("c1")+' '+round(e.cb||0)+' · '+t("f1")+' '+round(e.f||0)+' '+t("g")+'</small></div><div class="k">'+round(e.cal)+'</div><button class="x" data-del="'+e.id+'" aria-label="'+t("del")+' '+esc(e.name)+'">×</button></div>'}).join("");
+  var prevG=rtl()?"›":"‹", nextG=rtl()?"‹":"›";
+  return '<div class="top"><h1>'+t("app")+'</h1><button class="langbtn" id="langtoggle">'+(rtl()?"English":"العربية")+'</button></div><p class="sub">'+t("today_sub")+'</p>'+
+  '<div class="datebar"><button data-d="-1" aria-label="'+t("prev")+'">'+prevG+'</button><strong>'+label+'</strong><button data-d="1" aria-label="'+t("next")+'"'+(isToday?' disabled style="opacity:.35"':'')+'>'+nextG+'</button></div>'+
+  '<div class="card"><div class="ringwrap"><div class="ring"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" stroke="var(--line)" stroke-width="12"/>'+
+  '<circle cx="66" cy="66" r="54" fill="none" stroke="'+(left<0?"var(--bad)":"var(--ink)")+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+'"/></svg>'+
+  '<div class="mid"><b>'+Math.abs(round(left))+'</b><span>'+(left<0?t("over"):t("left"))+'</span></div></div>'+
+  '<div class="stats"><p>'+t("eaten")+'<br><b>'+round(tt.c)+' '+t("kcal")+'</b></p><p>'+t("goal")+'<br><b>'+g+' '+t("kcal")+'</b></p></div></div>'+
+  mac(t("protein"),tt.p,tg.p,"var(--prot)")+mac(t("carbs"),tt.cb,tg.cb,"var(--carb)")+mac(t("fat"),tt.f,tg.f,"var(--fat)")+'</div>'+
+  '<h2>'+t("meals")+'</h2><div class="card">'+(list||'<div class="empty">'+t("empty")+'</div>')+'</div>';
+}
+
+/* ---------- Add ---------- */
+function viewAdd(){
+  var res="";
+  if(draft){
+    var tot=draft.items.reduce(function(a,i){return a+(+i.calories||0)},0);
+    res='<h2>'+t("est")+' <span class="pill">'+round(tot)+' '+t("kcal")+'</span></h2><div class="card">'+
+    draft.items.map(function(i,ix){return '<div class="item"><div class="t"><span>'+esc(i.name)+'</span><input type="number" inputmode="numeric" data-cal="'+ix+'" value="'+round(+i.calories||0)+'" aria-label="'+esc(i.name)+'"></div>'+
+      '<small>'+esc(i.portion||"")+' · '+t("p1")+' '+round(+i.protein_g||0)+' '+t("c1")+' '+round(+i.carbs_g||0)+' '+t("f1")+' '+round(+i.fat_g||0)+' '+t("g")+'</small></div>'}).join("")+
+    (draft.notes?'<p class="sub" style="margin-top:10px">'+esc(draft.notes)+'</p>':"")+
+    '<button class="btn" id="addlog">'+(dkey(cur)===dkey(new Date())?t("addToday"):t("addDay"))+'</button></div>';
+  }
+  return '<h1>'+t("add_title")+'</h1><p class="sub">'+t("add_sub")+'</p>'+
+  '<div class="card"><label for="desc">'+t("what")+'</label><textarea id="desc" placeholder="'+esc(t("ph"))+'"></textarea>'+
+  '<div class="photo">'+(imgPreview?'<img src="'+imgPreview+'" alt="'+t("photoAlt")+'">':t("photo"))+'<input type="file" id="file" accept="image/*" aria-label="'+t("photoAlt")+'"></div>'+
+  (imgPreview?'<button class="btn alt" id="rmimg">'+t("rmPhoto")+'</button>':"")+
+  '<button class="btn" id="go">'+t("estimate")+'</button>'+(errMsg?'<div class="err">'+esc(errMsg)+'</div>':"")+
+  '<button class="btn alt" id="manual">'+t("manual")+'</button></div>'+res;
+}
+
+function sysPrompt(){
+  return "You are a nutrition estimator inside a calorie tracker. Identify each distinct food or drink from the user's description and/or photo, estimate a realistic portion, and give calories and macros. "+
+  "Be honest about uncertainty; if portions are unclear, assume a typical serving and say so in notes. Write the name, portion and notes fields in "+t("aiLang")+". "+
+  'Respond with ONLY valid JSON, no markdown, in this exact shape: {"items":[{"name":"string","portion":"string","calories":number,"protein_g":number,"carbs_g":number,"fat_g":number}],"notes":"short string"}';
+}
+
+async function analyze(){
+  if(!S.settings.key){toast(t("needKey"));go("settings");return}
+  var text=$("#desc").value.trim();
+  if(!text&&!imgData){errMsg=t("errEmpty");render();return}
+  var btn=$("#go");btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+t("estimating");errMsg="";
+  var parts=[];
+  if(imgData)parts.push({inline_data:{mime_type:"image/jpeg",data:imgData}});
+  parts.push({text:text||"Estimate the calories and macros of the meal in this photo."});
+  try{
+    var url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(S.settings.model)+":generateContent";
+    var r=await fetch(url,{method:"POST",
+      headers:{"content-type":"application/json","x-goog-api-key":S.settings.key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:sysPrompt()}]},contents:[{role:"user",parts:parts}],
+        generationConfig:{responseMimeType:"application/json",temperature:0.2}})});
+    var j=await r.json();
+    if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+    var cand=j.candidates&&j.candidates[0];
+    var out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(function(p){return p.text||""}).join(""):"";
+    if(!out)throw new Error(t("blocked"));
+    var data=JSON.parse(out.slice(out.indexOf("{"),out.lastIndexOf("}")+1));
+    if(!data.items||!data.items.length)throw new Error(t("noFood"));
+    draft=data; errMsg="";
+  }catch(err){
+    var m=err.message||t("fail");
+    errMsg=m+(/api key|permission|unauth|invalid/i.test(m)?t("keyHint"):"");draft=null;
+  }
+  var keep=text; render(); var d=$("#desc"); if(d)d.value=keep;
+}
+
+function readImg(f){return new Promise(function(res){var im=new Image();im.onload=function(){
+  var m=1280,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");
+  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  res(c.toDataURL("image/jpeg",.82))};im.src=URL.createObjectURL(f)})}
+
+/* ---------- Goal ---------- */
+function calcGoal(p){
+  var bmr=10*p.w+6.25*p.h-5*p.age+(p.sex==="m"?5:-161), tdee=bmr*p.act;
+  var adj={lose:-500,maintain:0,gain:300}[p.goal]; return {bmr:bmr,tdee:tdee,target:Math.max(1200,round(tdee+adj))};
+}
+function viewGoal(){
+  var p=S.profile, c=calcGoal(p);
+  function opt(v,l,sel){return '<option value="'+v+'"'+(String(sel)===String(v)?" selected":"")+'>'+l+'</option>'}
+  return '<h1>'+t("goal_title")+'</h1><p class="sub">'+t("goal_sub")(S.goal)+'</p>'+
+  '<div class="card"><div class="grid2"><div><label for="sex">'+t("sex")+'</label><select id="sex">'+opt("f",t("female"),p.sex)+opt("m",t("male"),p.sex)+'</select></div>'+
+  '<div><label for="age">'+t("age")+'</label><input id="age" type="number" inputmode="numeric" value="'+p.age+'"></div>'+
+  '<div><label for="h">'+t("height")+'</label><input id="h" type="number" inputmode="decimal" value="'+p.h+'"></div>'+
+  '<div><label for="w">'+t("weight")+'</label><input id="w" type="number" inputmode="decimal" value="'+p.w+'"></div></div>'+
+  '<label for="act">'+t("activity")+'</label><select id="act">'+opt(1.2,t("a1"),p.act)+opt(1.375,t("a2"),p.act)+opt(1.55,t("a3"),p.act)+opt(1.725,t("a4"),p.act)+'</select>'+
+  '<label for="goalt">'+t("goalSel")+'</label><select id="goalt">'+opt("lose",t("lose"),p.goal)+opt("maintain",t("maintain"),p.goal)+opt("gain",t("gain"),p.goal)+'</select></div>'+
+  '<div class="card"><div class="sub" style="margin:0">'+t("target")+'</div><div class="big"><span id="tgt">'+c.target+'</span> <span style="font-size:18px;font-weight:600">'+t("kcal")+'</span></div>'+
+  '<p class="sub" id="burn" style="margin:8px 0 0">'+t("burn")(round(c.bmr),round(c.tdee))+'</p>'+
+  '<button class="btn" id="usegoal">'+t("useGoal")+'</button></div>';
+}
+
+/* ---------- Settings ---------- */
+function viewSettings(){
+  var L=lang();
+  return '<h1>'+t("set_title")+'</h1><p class="sub">'+t("set_sub")+'</p>'+
+  '<div class="card"><label for="langsel">'+t("lang")+'</label><select id="langsel"><option value="en"'+(L==="en"?" selected":"")+'>English</option><option value="ar"'+(L==="ar"?" selected":"")+'>العربية</option></select>'+
+  '<label for="key">'+t("key")+'</label><input class="ltr" id="key" type="password" autocomplete="off" autocapitalize="off" placeholder="AIza…" value="'+esc(S.settings.key)+'">'+
+  '<label for="model">'+t("model")+'</label><input class="ltr" id="model" value="'+esc(S.settings.model)+'" autocapitalize="off">'+
+  '<p class="sub" style="margin-top:10px">'+t("keyHelp")+'</p>'+
+  '<button class="btn" id="savekey">'+t("save")+'</button></div>'+
+  '<div class="card"><button class="btn alt" id="export" style="margin-top:0">'+t("export")+'</button>'+
+  '<button class="btn alt" id="wipe" style="color:var(--bad)">'+t("wipe")+'</button></div>';
+}
+
+/* ---------- Events ---------- */
+function bind(){
+  var lt=$("#langtoggle"); if(lt)lt.onclick=function(){S.settings.lang=rtl()?"en":"ar";save();render()};
+  var ls=$("#langsel"); if(ls)ls.onchange=function(){S.settings.lang=ls.value;save();render()};
+  document.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){
+    var n=new Date(cur);n.setDate(n.getDate()+(+b.dataset.d));if(n<=new Date()){cur=n;render()}}});
+  document.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){
+    var k=dkey(cur);S.days[k]=(S.days[k]||[]).filter(function(e){return String(e.id)!==b.dataset.del});save();render()}});
+  var f=$("#file"); if(f)f.onchange=async function(){if(f.files[0]){var d=await readImg(f.files[0]);imgPreview=d;imgData=d.split(",")[1];var x=$("#desc").value;render();$("#desc").value=x}};
+  var rm=$("#rmimg"); if(rm)rm.onclick=function(){imgPreview="";imgData=null;var x=$("#desc").value;render();$("#desc").value=x};
+  var g=$("#go"); if(g)g.onclick=analyze;
+  var m=$("#manual"); if(m)m.onclick=function(){
+    var name=prompt(t("foodName"));if(!name)return;var c=parseFloat(prompt(t("calPrompt")));if(!(c>=0))return;
+    addEntries([{name:name,calories:c}]);};
+  document.querySelectorAll("[data-cal]").forEach(function(i){i.oninput=function(){draft.items[+i.dataset.cal].calories=+i.value||0;
+    var tot=draft.items.reduce(function(a,x){return a+(+x.calories||0)},0);var p=document.querySelector(".pill");if(p)p.textContent=round(tot)+" "+t("kcal")}});
+  var al=$("#addlog"); if(al)al.onclick=function(){addEntries(draft.items)};
+  var ug=$("#usegoal"); if(ug)ug.onclick=function(){S.goal=calcGoal(S.profile).target;save();toast(t("goalSet")(S.goal));go("today")};
+  ["sex","age","h","w","act","goalt"].forEach(function(id){var el=document.getElementById(id);if(!el)return;
+    el.onchange=el.oninput=function(){var p=S.profile;
+      p.sex=$("#sex").value;p.age=+$("#age").value||0;p.h=+$("#h").value||0;p.w=+$("#w").value||0;p.act=+$("#act").value;p.goal=$("#goalt").value;
+      save();var c=calcGoal(p);$("#tgt").textContent=c.target;$("#burn").textContent=t("burn")(round(c.bmr),round(c.tdee))}});
+  var sk=$("#savekey"); if(sk)sk.onclick=function(){S.settings.key=$("#key").value.trim();S.settings.model=$("#model").value.trim()||"gemini-2.5-flash";save();toast(t("saved"))};
+  var ex=$("#export"); if(ex)ex.onclick=function(){var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({goal:S.goal,profile:S.profile,days:S.days},null,2)],{type:"application/json"}));a.download="plate-data.json";a.click()};
+  var w=$("#wipe"); if(w)w.onclick=function(){if(confirm(t("wipeAsk"))){localStorage.removeItem(KEY);localStorage.removeItem("plate.v1");location.reload()}};
+}
+function addEntries(items){
+  var k=dkey(cur);S.days[k]=S.days[k]||[];
+  items.forEach(function(i){S.days[k].push({id:Date.now()+Math.random(),name:i.name,cal:+i.calories||0,p:+i.protein_g||0,cb:+i.carbs_g||0,f:+i.fat_g||0})});
+  save();draft=null;imgData=null;imgPreview="";errMsg="";toast(t("added"));go("today");
+}
+
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
+render();
+</script>
+</body>
+</html>
